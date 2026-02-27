@@ -1,0 +1,243 @@
+---
+title: Display Modes
+---
+
+<div id="enable-section-numbers" />
+
+<Info>**Protocol Revision**: draft</Info>
+
+<Note>
+
+Display Modes is newly introduced in this version of the MCP specification and its design may evolve in future protocol versions.
+
+</Note>
+
+The Model Context Protocol (MCP) provides a standardized way for MCP App UIs to request
+changes to their display mode within the host application. This feature enables rich,
+interactive experiences by allowing UIs to transition between inline, fullscreen, and
+picture-in-picture presentation modes.
+
+## User Interaction Model
+
+Display modes in MCP allow App UIs (Views) to request how they are presented within the
+host application. The host (client) maintains control over the actual display, and may
+accept, modify, or decline display mode requests based on its capabilities and user
+preferences.
+
+Implementations are free to expose display mode controls through any interface pattern
+that suits their needs&mdash;the protocol itself does not mandate any specific user
+interaction model.
+
+<Warning>
+
+For user experience and security:
+
+- Clients **SHOULD** provide clear indication when a UI is requesting fullscreen mode
+- Clients **SHOULD** allow users to exit fullscreen mode at any time
+- Clients **MAY** require user confirmation before entering fullscreen mode
+
+</Warning>
+
+## Display Mode Types
+
+MCP defines three standard display modes:
+
+| Mode | Description |
+|------|-------------|
+| `inline` | Default mode. The UI is embedded within the host's content flow. |
+| `fullscreen` | The UI takes over the full screen or window. |
+| `pip` | Picture-in-picture mode. The UI appears as a floating overlay. |
+
+## Capabilities
+
+Clients that support display mode changes **MUST** declare the `displayModes` capability
+during [initialization](/specification/draft/basic/lifecycle#initialization):
+
+```json
+{
+  "capabilities": {
+    "displayModes": {
+      "supportedModes": ["inline", "fullscreen", "pip"]
+    }
+  }
+}
+```
+
+If `supportedModes` is not specified, clients should assume only `inline` mode is supported.
+
+## Protocol Messages
+
+### Requesting Display Mode Change
+
+To request a display mode change, an MCP App UI sends a `ui/request-display-mode` request:
+
+**Request:**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ui/request-display-mode",
+  "params": {
+    "mode": "fullscreen"
+  }
+}
+```
+
+**Response (Success):**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "mode": "fullscreen"
+  }
+}
+```
+
+**Response (Fallback to supported mode):**
+
+If the requested mode is not supported, the client returns the current or fallback mode:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "mode": "inline"
+  }
+}
+```
+
+### Exiting Fullscreen
+
+To exit fullscreen mode and return to inline display:
+
+**Request:**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "ui/request-display-mode",
+  "params": {
+    "mode": "inline"
+  }
+}
+```
+
+**Response:**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "mode": "inline"
+  }
+}
+```
+
+## Message Flow
+
+```mermaid
+sequenceDiagram
+    participant UI as MCP App UI (View)
+    participant Client as Host (Client)
+    participant User
+
+    Note over UI,Client: UI requests fullscreen
+    UI->>Client: ui/request-display-mode (fullscreen)
+    
+    alt Mode Supported
+        Client->>User: Display UI in fullscreen
+        Client-->>UI: result: { mode: "fullscreen" }
+    else Mode Not Supported
+        Client-->>UI: result: { mode: "inline" }
+    end
+
+    Note over UI,Client: User or UI exits fullscreen
+    UI->>Client: ui/request-display-mode (inline)
+    Client->>User: Return to inline display
+    Client-->>UI: result: { mode: "inline" }
+```
+
+## Requirements
+
+### View Behavior
+
+Views (MCP App UIs) **MUST**:
+- Check the client's `supportedModes` capability before requesting a mode change
+- Handle cases where the returned mode differs from the requested mode
+- Gracefully handle display mode changes initiated by the host
+
+Views **SHOULD**:
+- Declare which display modes they support during initialization
+- Adapt their UI appropriately for each display mode
+
+### Host Behavior
+
+Hosts (Clients) **MUST**:
+- Return the actual display mode set in the response (which may differ from requested)
+- Not switch to a display mode that the View has not declared support for
+
+Hosts **SHOULD**:
+- Return the current display mode if the requested mode is not available
+- Provide users with the ability to exit fullscreen mode at any time
+
+Hosts **MAY**:
+- Decline display mode requests based on user preferences or security policies
+- Require user confirmation before entering fullscreen or pip modes
+
+## Error Handling
+
+Clients **SHOULD** return standard JSON-RPC errors for common failure cases:
+
+- Client does not support display modes: `-32601` (Method not found)
+- Invalid mode parameter: `-32602` (Invalid params)
+- Internal errors: `-32603`
+
+Example error:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": -32601,
+    "message": "Display modes not supported",
+    "data": {
+      "reason": "Client does not have displayModes capability"
+    }
+  }
+}
+```
+
+## Security Considerations
+
+1. Clients **MUST**:
+   - Maintain user control over display mode at all times
+   - Provide obvious means for users to exit fullscreen mode
+   - Not allow untrusted UIs to trap users in fullscreen mode
+
+2. Clients **SHOULD**:
+   - Consider requiring user consent before allowing fullscreen
+   - Indicate clearly which UI is requesting display mode changes
+   - Implement appropriate security boundaries between display modes
+
+3. Views **SHOULD**:
+   - Only request display modes appropriate for their use case
+   - Not repeatedly request denied display modes
+
+## Implementation Guidelines
+
+1. Clients **SHOULD**:
+   - Provide keyboard shortcuts (e.g., Escape) to exit fullscreen
+   - Show visual indicators when in fullscreen or pip mode
+   - Respect system-level display mode restrictions
+
+2. Views **SHOULD**:
+   - Design responsive layouts that work across all supported modes
+   - Handle mode transitions smoothly without losing state
+   - Provide UI controls for users to request mode changes

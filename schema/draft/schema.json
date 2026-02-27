@@ -229,6 +229,19 @@
         "ClientCapabilities": {
             "description": "Capabilities a client may support. Known capabilities are defined here, in this schema, but this is not a closed set: any client can define its own, additional capabilities.",
             "properties": {
+                "displayModes": {
+                    "description": "Present if the client supports UI display mode changes for MCP Apps.\nWhen present, indicates which display modes the client supports.",
+                    "properties": {
+                        "supportedModes": {
+                            "description": "The display modes supported by this client. If not specified, only \"inline\" is assumed.",
+                            "items": {
+                                "$ref": "#/definitions/DisplayMode"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "type": "object"
+                },
                 "elicitation": {
                     "additionalProperties": true,
                     "description": "Present if the client supports elicitation from the server.",
@@ -335,6 +348,9 @@
                 },
                 {
                     "$ref": "#/definitions/ElicitResult"
+                },
+                {
+                    "$ref": "#/definitions/RequestDisplayModeResult"
                 }
             ]
         },
@@ -583,6 +599,15 @@
         },
         "Cursor": {
             "description": "An opaque token used to represent a cursor for pagination.",
+            "type": "string"
+        },
+        "DisplayMode": {
+            "description": "Display mode for UI presentation in MCP Apps.\n\n- **inline**: Default mode, embedded within the host's content flow\n- **fullscreen**: View takes over the full screen/window\n- **pip**: Picture-in-picture, floating overlay",
+            "enum": [
+                "fullscreen",
+                "inline",
+                "pip"
+            ],
             "type": "string"
         },
         "ElicitRequest": {
@@ -1974,6 +1999,59 @@
             ],
             "type": "object"
         },
+        "RequestDisplayModeRequest": {
+            "description": "A request from an MCP App UI to change the display mode.\n\nThis request is sent from a View (UI rendered in an iframe) to the Host (client)\nto request a change in how the UI is displayed.",
+            "properties": {
+                "id": {
+                    "$ref": "#/definitions/RequestId"
+                },
+                "jsonrpc": {
+                    "const": "2.0",
+                    "type": "string"
+                },
+                "method": {
+                    "const": "ui/request-display-mode",
+                    "type": "string"
+                },
+                "params": {
+                    "properties": {
+                        "mode": {
+                            "$ref": "#/definitions/DisplayMode",
+                            "description": "The display mode being requested."
+                        }
+                    },
+                    "required": [
+                        "mode"
+                    ],
+                    "type": "object"
+                }
+            },
+            "required": [
+                "id",
+                "jsonrpc",
+                "method",
+                "params"
+            ],
+            "type": "object"
+        },
+        "RequestDisplayModeResult": {
+            "description": "The client's response to a ui/request-display-mode request.\n\nThe client returns the actual display mode that was set, which may differ\nfrom the requested mode if the requested mode is not supported.",
+            "properties": {
+                "_meta": {
+                    "additionalProperties": {},
+                    "description": "See [General fields: `_meta`](/specification/draft/basic/index#meta) for notes on `_meta` usage.",
+                    "type": "object"
+                },
+                "mode": {
+                    "$ref": "#/definitions/DisplayMode",
+                    "description": "The display mode that was actually set. May differ from requested if the\nrequested mode is not supported by the client."
+                }
+            },
+            "required": [
+                "mode"
+            ],
+            "type": "object"
+        },
         "RequestId": {
             "description": "A uniquely identifying ID for a request in JSON-RPC.",
             "type": [
@@ -2434,6 +2512,9 @@
                 },
                 {
                     "$ref": "#/definitions/ElicitRequest"
+                },
+                {
+                    "$ref": "#/definitions/RequestDisplayModeRequest"
                 }
             ]
         },

@@ -233,10 +233,20 @@ export interface ClientCapabilities {
    * Present if the client supports sampling from an LLM.
    */
   sampling?: object;
+/**
+ * Present if the client supports elicitation from the server.
+ */
+elicitation?: object;
+/**
+ * Present if the client supports UI display mode changes for MCP Apps.
+ * When present, indicates which display modes the client supports.
+ */
+displayModes?: {
   /**
-   * Present if the client supports elicitation from the server.
+   * The display modes supported by this client. If not specified, only "inline" is assumed.
    */
-  elicitation?: object;
+  supportedModes?: DisplayMode[];
+};
 }
 
 /**
@@ -1049,6 +1059,16 @@ export type LoggingLevel =
   | "alert"
   | "emergency";
 
+/* Display Modes */
+/**
+ * Display mode for UI presentation in MCP Apps.
+ *
+ * - **inline**: Default mode, embedded within the host's content flow
+ * - **fullscreen**: View takes over the full screen/window
+ * - **pip**: Picture-in-picture, floating overlay
+ */
+export type DisplayMode = "inline" | "fullscreen" | "pip";
+
 /* Sampling */
 /**
  * A request from the server to sample an LLM via the client. The client has full discretion over which model to select. The client should also inform the user before beginning sampling, to allow them to inspect the request (human in the loop) and decide whether to approve it.
@@ -1548,6 +1568,41 @@ export interface ElicitResult extends Result {
   content?: { [key: string]: string | number | boolean };
 }
 
+/* Display Mode */
+/**
+ * A request from an MCP App UI to change the display mode.
+ *
+ * This request is sent from a View (UI rendered in an iframe) to the Host (client)
+ * to request a change in how the UI is displayed.
+ *
+ * @category ui/request-display-mode
+ */
+export interface RequestDisplayModeRequest extends JSONRPCRequest {
+  method: "ui/request-display-mode";
+  params: {
+    /**
+     * The display mode being requested.
+     */
+    mode: DisplayMode;
+  };
+}
+
+/**
+ * The client's response to a ui/request-display-mode request.
+ *
+ * The client returns the actual display mode that was set, which may differ
+ * from the requested mode if the requested mode is not supported.
+ *
+ * @category ui/request-display-mode
+ */
+export interface RequestDisplayModeResult extends Result {
+  /**
+   * The display mode that was actually set. May differ from requested if the
+   * requested mode is not supported by the client.
+   */
+  mode: DisplayMode;
+}
+
 /* Client messages */
 /** @internal */
 export type ClientRequest =
@@ -1577,7 +1632,8 @@ export type ClientResult =
   | EmptyResult
   | CreateMessageResult
   | ListRootsResult
-  | ElicitResult;
+  | ElicitResult
+  | RequestDisplayModeResult;
 
 /* Server messages */
 /** @internal */
@@ -1585,7 +1641,8 @@ export type ServerRequest =
   | PingRequest
   | CreateMessageRequest
   | ListRootsRequest
-  | ElicitRequest;
+  | ElicitRequest
+  | RequestDisplayModeRequest;
 
 /** @internal */
 export type ServerNotification =
